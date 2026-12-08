@@ -1,0 +1,6 @@
+{
+  "name": "CAR-T Bioprocess & Cell Therapy RCA Agent Swarm",
+  "description": "Enterprise Bio-IT cGMP Root Cause Analysis workspace combining dual-frame Statistical Process Control, live NCBI PubMed grounding, Gemini synthesis, and a deterministic Critic Gate for ALCOA+ deviation reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
