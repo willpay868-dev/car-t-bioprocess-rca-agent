@@ -65,16 +65,8 @@ full record.
   LOT-009 telemetry, mechanism, and CAPAs.
 - `README.md` — this file.
 
-## What is NOT in this repo (yet)
+## What is NOT in this repo
 
-- **The Build app code.** It lives in AI Studio Build. To bring the code
-  here, use AI Studio's **Save to GitHub** on the Build app — that is the
-  supported path for app code, and it avoids hand-copying generated code.
-- **The deviation report PDF.** The PDF is binary and this push used the
-  UTF-8 snapshot path, which cannot carry binary files. The report's full
-  contents are recorded in `docs/verified-run-2026-12-08.md`. The PDF itself
-  (`car-t-deviation-report-DEV-CART-2026-Q4-LOT-009.pdf`, Dec 8, 2026) can be
-  uploaded to this repo from the GitHub web UI.
 - **Any API key.** Never commit API keys. The project-scoped Gemini key lives
   in AI Studio; using it in Playground requires billing setup, which is not
   enabled. The live runs here went through the Build preview, not the key —
