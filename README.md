@@ -9,6 +9,12 @@ literature grounding via NCBI PubMed E-Utilities, and a deterministic citation
 hallucination block (Critic Gate). No cited PMID may come from memory — every
 citation must exist in the fetched NCBI payload, or the gate fails.
 
+## Sample Output
+
+![LOT-009 deviation report — Stage 3 mechanistic RCA, wet-lab CAPAs, and ALCOA+ HITL sign-off](docs/sample-output.png)
+
+*Verified live run, Dec 8, 2026 — LOT-009, Critic Gate PASS_VERIFIED, 4/4 cited PMIDs, 0 hallucinations. Full report: [docs/car-t-deviation-report-DEV-CART-2026-Q4-LOT-009.pdf](docs/car-t-deviation-report-DEV-CART-2026-Q4-LOT-009.pdf). Run record: [docs/verified-run-2026-12-08.md](docs/verified-run-2026-12-08.md). (This page is a viewport capture starting at Stage 3; the Doc ID header and Critic Gate banner are not in this image. HITL MSAT & QA sign-off still required — unsigned.)*
+
 ## The 4 agents
 
 1. **Computational Analysis** — population z-scores `z = (x - μ) / σ` across
