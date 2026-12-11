@@ -31,6 +31,21 @@ citation must exist in the fetched NCBI payload, or the gate fails.
    must exist in the fetched payload before HITL QA sign-off. A fake or
    missing PMID fails the gate by design.
 
+## Python / SciPy implementation
+
+[`python/`](python/) contains a Python/SciPy implementation of the same
+four-stage swarm ([`python/bio_agent_swarm.py`](python/bio_agent_swarm.py)):
+NumPy/SciPy z-score OOT detection, live NCBI PubMed E-Utilities grounding,
+deterministic hypothesis/CAPA synthesis (Gemini prose enhancement optional,
+env-gated), and the same deterministic fail-closed Critic Gate. It uses one
+consistent leave-one-out baseline z-score method (each lot scored against
+the other lots), so LOT-009 lactate z = +20.81 — see
+[`python/README.md`](python/README.md) for why that differs from the Build
+app's full-population +2.97. Verified Dec 11, 2026: 11/11 tests pass; live
+run Critic Gate PASS_VERIFIED (4/4 cited PMIDs); `--simulate-fake-pmid` run
+FAILED with the fabricated citation blocked, as designed. Sample telemetry;
+mandatory QA HITL sign-off still required (unsigned).
+
 ## Links
 
 - AI Studio project: `CAR-T-Bioprocess-RCA-Agent`
@@ -63,6 +78,8 @@ full record.
   `VerifiedRCAReport` JSON schema, and the 10-lot Day 7 default telemetry.
 - `docs/verified-run-2026-12-08.md` — the verified live-run record: PMIDs,
   LOT-009 telemetry, mechanism, and CAPAs.
+- `python/` — Python/SciPy implementation (`bio_agent_swarm.py`), tests, and
+  generated deviation reports (real run + fake-PMID simulation).
 - `README.md` — this file.
 
 ## What is NOT in this repo
@@ -76,7 +93,9 @@ full record.
 
 - The chart limits in the Build app use baseline-excluded stats while the
   reported Max OOT Z (+2.97σ) uses full-population stats. On baseline stats,
-  LOT-009 lactate is +20.81σ. Pick one method and make the display consistent.
+  LOT-009 lactate is +20.81σ. The Python implementation in `python/` uses
+  one consistent leave-one-out baseline method throughout; the Build app
+  display still mixes the two frames.
 - Run results live only in the Build preview's client-side state — navigating
   away resets it. Export the PDF (or save the run record) before leaving.
 - Gemini intermittently returns 503 overload on Stage 2; retry the run.
