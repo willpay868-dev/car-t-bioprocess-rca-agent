@@ -1,8 +1,10 @@
 # CAR-T Bioprocess RCA Agent Swarm
 
-Autonomous 4-agent Root Cause Analysis (RCA) workflow for cGMP autologous CAR-T
+Human-gated 4-agent Root Cause Analysis (RCA) workflow for cGMP autologous CAR-T
 manufacturing, built in Google AI Studio under the
-`CAR-T-Bioprocess-RCA-Agent` project.
+`CAR-T-Bioprocess-RCA-Agent` project. Models draft and explain, deterministic
+code verifies, and nothing is approved without human MSAT/QA sign-off — the
+report stays unsigned until a person signs it.
 
 It combines deterministic bioprocess outlier detection, live peer-reviewed
 literature grounding via NCBI PubMed E-Utilities, and a deterministic citation
