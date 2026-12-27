@@ -93,7 +93,7 @@ export function BioprocessCharts({
       id="charts"
       className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
     >
-      {/* Left 7 Cols: Multi-Series / Dual-Frame Control Chart */}
+      {/* Left 7 Cols: Multi-Series / Leave-One-Out Control Chart */}
       <div className="lg:col-span-7 bg-[#0B0F17] border border-slate-800 rounded-xl p-5 flex flex-col justify-between print-surface">
         <div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">

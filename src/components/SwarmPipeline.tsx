@@ -17,7 +17,7 @@ const STAGE_DEFINITIONS = [
   {
     num: 1,
     title: "01. Computational Analysis Agent",
-    subtitle: "Dual-Frame Population Z-Score & Baseline SPC",
+    subtitle: "Leave-One-Out Z-Score SPC (single frame)",
     description:
       "Scans Day 7 VCD, Viability, Lactate, Osmolality, and Fold Expansion using population SD (σ_N) to flag |z| > 2.0 excursions without outlier masking.",
     engine: "Stats Engine · σ_N",

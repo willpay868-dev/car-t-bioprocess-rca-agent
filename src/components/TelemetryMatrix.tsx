@@ -36,13 +36,13 @@ export function TelemetryMatrix({
       id="telemetry"
       className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch"
     >
-      {/* Left 8 Cols: Heatmap Matrix or Dual-Frame SPC Breakdown */}
+      {/* Left 8 Cols: Heatmap Matrix or Leave-One-Out SPC Breakdown */}
       <div className="lg:col-span-8 bg-[#0B0F17] border border-slate-800 rounded-xl p-5 flex flex-col justify-between print-surface">
         <div>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-base font-semibold text-slate-100">
-                Stage 1 Bioreactor Telemetry &amp; Dual-Frame SPC
+                Stage 1 Bioreactor Telemetry &amp; Leave-One-Out SPC
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
                 All-lot population z-scores (σ_N) paired with outlier-excluded 9-lot baseline limits (|z| &gt; 2.0 flagged).
@@ -70,7 +70,7 @@ export function TelemetryMatrix({
                     : "text-slate-400 hover:text-slate-100"
                 }`}
               >
-                Dual-Frame SPC Table
+                Leave-One-Out SPC Table
               </button>
             </div>
           </div>
