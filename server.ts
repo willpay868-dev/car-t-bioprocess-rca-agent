@@ -32,6 +32,7 @@ type MetricKey =
 interface OotParameter {
   parameter: string;
   metric_key: MetricKey;
+  lot_id: string;
   measured_value: number;
   pop_mean: number;
   baseline_mean: number;
@@ -79,7 +80,17 @@ const METRIC_KEYS: MetricKey[] = [
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
-function computeDualFrameSpc(lots: BioreactorLot[], zThreshold = 2.0) {
+function computeLooSpc(lots: BioreactorLot[], zThreshold = 2.0) {
+  // ONE z-score frame: leave-one-out (LOO) — each lot scored against the
+  // mean / population SD (ddof=0) of the OTHER lots, |z| >= threshold
+  // flags out-of-trend. Same method as the Python implementation
+  // (python/bio_agent_swarm.py). Flagship fix, Dec 27, 2026: this
+  // replaces the "dual-frame" version, which reported full-population
+  // z-scores (LOT-009 lactate +2.97) alongside baseline-excluded chart
+  // limits (+20.81 on the baseline frame). spc_metrics still reports
+  // population stats and the in-spec baseline's ±2SD chart limits as
+  // labeled descriptive context; every reported z-score is LOO, and
+  // OotParameter.baseline_mean is that lot's own LOO baseline mean.
   const popStats: Record<string, { mean: number; std: number }> = {};
 
   for (const key of METRIC_KEYS) {
@@ -96,21 +107,38 @@ function computeDualFrameSpc(lots: BioreactorLot[], zThreshold = 2.0) {
   const flaggedLotsTemp: Array<{
     lot_id: string;
     max_abs_z: number;
-    raw_z: Array<{ key: MetricKey; measured: number; z: number }>;
+    raw_z: Array<{
+      key: MetricKey;
+      measured: number;
+      z: number;
+      baseline_mean: number;
+    }>;
   }> = [];
   const flaggedSet = new Set<string>();
 
-  for (const lot of lots) {
-    const rawZ: Array<{ key: MetricKey; measured: number; z: number }> = [];
+  lots.forEach((lot, i) => {
+    const rawZ: Array<{
+      key: MetricKey;
+      measured: number;
+      z: number;
+      baseline_mean: number;
+    }> = [];
     let maxAbsZ = 0;
 
     for (const key of METRIC_KEYS) {
+      const baseline = lots
+        .filter((_, j) => j !== i)
+        .map((l) => Number(l[key]));
+      const bMean =
+        baseline.reduce((acc, v) => acc + v, 0) / Math.max(baseline.length, 1);
+      const bVar =
+        baseline.reduce((acc, v) => acc + Math.pow(v - bMean, 2), 0) /
+        Math.max(baseline.length, 1);
+      const bStd = Math.sqrt(bVar) || 1e-9;
       const measured = Number(lot[key]);
-      const z = Number(
-        ((measured - popStats[key].mean) / popStats[key].std).toFixed(2)
-      );
-      if (Math.abs(z) > zThreshold) {
-        rawZ.push({ key, measured, z });
+      const z = Number(((measured - bMean) / bStd).toFixed(2));
+      if (Math.abs(z) >= zThreshold) {
+        rawZ.push({ key, measured, z, baseline_mean: bMean });
         if (Math.abs(z) > maxAbsZ) {
           maxAbsZ = Math.abs(z);
         }
@@ -125,7 +153,7 @@ function computeDualFrameSpc(lots: BioreactorLot[], zThreshold = 2.0) {
         raw_z: rawZ,
       });
     }
-  }
+  });
 
   const inSpecLots = lots.filter((l) => !flaggedSet.has(l.lot_id));
   const baselineSource = inSpecLots.length >= 2 ? inSpecLots : lots;
@@ -159,18 +187,23 @@ function computeDualFrameSpc(lots: BioreactorLot[], zThreshold = 2.0) {
     };
   }
 
-  const flaggedLots: FlaggedLot[] = flaggedLotsTemp.map((item) => ({
-    lot_id: item.lot_id,
-    max_abs_z: item.max_abs_z,
-    oot_parameters: item.raw_z.map((rz) => ({
-      parameter: METRIC_LABELS[rz.key],
-      metric_key: rz.key,
-      measured_value: rz.measured,
-      pop_mean: spcMetrics[rz.key].pop_mean,
-      baseline_mean: spcMetrics[rz.key].baseline_mean,
-      z_score: rz.z,
-    })),
-  }));
+  // ALL flagged lots flow through, worst first — never truncated to
+  // flagged_lots[0] (flagship fix, Dec 27, 2026).
+  const flaggedLots: FlaggedLot[] = flaggedLotsTemp
+    .map((item) => ({
+      lot_id: item.lot_id,
+      max_abs_z: item.max_abs_z,
+      oot_parameters: item.raw_z.map((rz) => ({
+        parameter: METRIC_LABELS[rz.key],
+        metric_key: rz.key,
+        lot_id: item.lot_id,
+        measured_value: rz.measured,
+        pop_mean: spcMetrics[rz.key].pop_mean,
+        baseline_mean: Number(rz.baseline_mean.toFixed(3)),
+        z_score: rz.z,
+      })),
+    }))
+    .sort((a, b) => b.max_abs_z - a.max_abs_z);
 
   return {
     lot_count_total: lots.length,
@@ -299,12 +332,15 @@ async function startServer() {
           .slice(0, 40) || "CART-2026-Q4";
       const simulateFakePmid = Boolean(body.simulateFakePmid);
 
-      // STAGE 1: Deterministic Dual-Frame SPC
+      // STAGE 1: Deterministic leave-one-out SPC (single z-score frame)
       const t1 = performance.now();
-      const stage1 = computeDualFrameSpc(lots, 2.0);
+      const stage1 = computeLooSpc(lots, 2.0);
       const stage1Ms = Math.max(1, Math.round(performance.now() - t1));
 
-      const primaryExcursion = stage1.flagged_lots[0] ?? null;
+      // ALL flagged lots flow into synthesis and the report — the
+      // pre-flagship code truncated this to flagged_lots[0].
+      const flaggedLots = stage1.flagged_lots;
+      const deviatingLotIds = flaggedLots.map((l) => l.lot_id);
 
       // STAGE 2: Sequential Live NCBI PubMed Grounding
       const t2 = performance.now();
@@ -339,31 +375,25 @@ async function startServer() {
         },
       });
 
-      const stage1Context = primaryExcursion
-        ? {
-            deviating_lot_id: primaryExcursion.lot_id,
-            oot_parameters: primaryExcursion.oot_parameters,
-            baseline_in_spec_count: stage1.baseline_in_spec_count,
-            spc_metrics: stage1.spc_metrics,
-          }
-        : {
-            deviating_lot_id: "NONE_IN_CONTROL",
-            oot_parameters: [],
-            baseline_in_spec_count: stage1.baseline_in_spec_count,
-            spc_metrics: stage1.spc_metrics,
-          };
+      const stage1Context = {
+        deviating_lot_ids: deviatingLotIds,
+        flagged_lot_count: flaggedLots.length,
+        flagged_lots: flaggedLots,
+        baseline_in_spec_count: stage1.baseline_in_spec_count,
+        spc_metrics: stage1.spc_metrics,
+      };
 
       const prompt = `
 You are the Lead Bioprocess & Computational Biology Agent Swarm executing a cGMP Root Cause Analysis (RCA) for autologous CAR-T manufacturing.
 
-STAGE 1 DUAL-FRAME SPC TELEMETRY (Population z-scores |z| > 2.0 vs In-Spec Baseline):
+STAGE 1 LEAVE-ONE-OUT SPC TELEMETRY (z-scores vs leave-one-out baseline, |z| >= 2.0 flags Out-of-Trend):
 ${JSON.stringify(stage1Context, null, 2)}
 
 STAGE 2 RETRIEVED PUBMED LITERATURE (SOLE GROUND TRUTH BIBLIOGRAPHY):
 ${JSON.stringify(articles, null, 2)}
 
 INSTRUCTIONS:
-1. If an Out-of-Trend (OOT) excursion is present, synthesize the statistical deviation in ${stage1Context.deviating_lot_id} with the biological mechanisms supported by the retrieved Stage 2 PubMed articles (e.g., lactate accumulation, hyperosmolality, T-cell exhaustion or proliferation arrest). If all lots are in control, confirm process stability and recommend preventive monitoring.
+1. If an Out-of-Trend (OOT) excursion is present, synthesize the statistical deviations in ALL flagged lots [${deviatingLotIds.join(", ") || "none — all lots in control"}], distinguishing shared excursion patterns from lot-specific ones, with the biological mechanisms supported by the retrieved Stage 2 PubMed articles (e.g., lactate accumulation, hyperosmolality, T-cell exhaustion or proliferation arrest). Set deviating_lot_id to the flagged lot with the largest excursion (the first flagged lot), or "NONE_IN_CONTROL" if no lot is flagged. If all lots are in control, confirm process stability and recommend preventive monitoring.
 2. Propose exactly 3 concrete, actionable wet-lab CAPA / process development protocols. For strict ALCOA+ QA traceability, explicitly distinguish literature-grounded evidence (e.g., "(grounded in PMID ...)") from MSAT-proposed operational control thresholds (e.g., "(MSAT-proposed control parameter, mechanistically supported by PMID ...)").
 3. CITATION RULE: In cited_pmids, include ONLY exact PMID strings present verbatim in [${validPmids.join(", ")}]. Never invent PMIDs or alter digits.
 `.trim();
@@ -442,7 +472,11 @@ INSTRUCTIONS:
       const totalMs = Math.max(1, Math.round(performance.now() - tTotalStart));
 
       const docControlId = `DEV-${batchId}-${
-        primaryExcursion ? primaryExcursion.lot_id : "IN-CONTROL"
+        flaggedLots.length === 0
+          ? "IN-CONTROL"
+          : flaggedLots.length === 1
+            ? flaggedLots[0].lot_id
+            : `MULTI-${flaggedLots.length}-LOTS`
       }`;
 
       return res.json({
@@ -460,9 +494,9 @@ INSTRUCTIONS:
         stage2_articles: articles,
         stage3_4_report: {
           deviating_lot_id: synthesis.deviating_lot_id,
-          oot_parameters: primaryExcursion
-            ? primaryExcursion.oot_parameters
-            : [],
+          deviating_lot_ids: deviatingLotIds,
+          flagged_lots: flaggedLots,
+          oot_parameters: flaggedLots.flatMap((l) => l.oot_parameters),
           mechanistic_root_cause: synthesis.mechanistic_root_cause,
           cited_pmids: citedPmids,
           ungrounded_pmids_blocked: ungroundedPmids,
