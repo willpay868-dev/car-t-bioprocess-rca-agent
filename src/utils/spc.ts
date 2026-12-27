@@ -66,10 +66,19 @@ export const METRIC_META: Record<
   },
 };
 
-export function computeClientDualFrameSpc(
+export function computeClientLooSpc(
   lots: BioreactorLot[],
   zThreshold = 2.0
 ): ClientSpcResult {
+  // ONE z-score frame: leave-one-out (LOO). Each lot is scored against
+  // the mean / population SD (ddof=0) of the OTHER lots — the same method
+  // as the Python implementation (python/bio_agent_swarm.py). Flagship
+  // fix, Dec 27, 2026: the previous "dual-frame" version reported
+  // full-population z-scores alongside baseline-excluded chart limits,
+  // so e.g. LOT-009 lactate showed +2.97 (full population) where the
+  // LOO frame gives +20.81. Chart limits below remain the in-spec
+  // baseline's ±2SD limits (a chart annotation, labeled as such); every
+  // reported z-score is LOO.
   const popStats = {} as Record<MetricKey, { mean: number; std: number }>;
 
   for (const key of METRIC_KEYS) {
@@ -82,17 +91,24 @@ export function computeClientDualFrameSpc(
   }
 
   const flaggedLotIds = new Set<string>();
-  const enrichedLots: EnrichedLot[] = lots.map((lot) => {
+  const enrichedLots: EnrichedLot[] = lots.map((lot, i) => {
     const z = {} as Record<MetricKey, number>;
     let isOOT = false;
     let maxAbsZ = 0;
 
     for (const key of METRIC_KEYS) {
-      const valZ = Number(
-        ((Number(lot[key]) - popStats[key].mean) / popStats[key].std).toFixed(2)
-      );
+      const baseline = lots
+        .filter((_, j) => j !== i)
+        .map((l) => Number(l[key]));
+      const bMean =
+        baseline.reduce((a, b) => a + b, 0) / Math.max(baseline.length, 1);
+      const bVar =
+        baseline.reduce((a, b) => a + Math.pow(b - bMean, 2), 0) /
+        Math.max(baseline.length, 1);
+      const bStd = Math.sqrt(bVar) || 1e-9;
+      const valZ = Number(((Number(lot[key]) - bMean) / bStd).toFixed(2));
       z[key] = valZ;
-      if (Math.abs(valZ) > zThreshold) {
+      if (Math.abs(valZ) >= zThreshold) {
         isOOT = true;
       }
       if (Math.abs(valZ) > maxAbsZ) {
@@ -136,12 +152,21 @@ export function computeClientDualFrameSpc(
     };
   }
 
+  // ALL flagged lots, worst first. Nothing is truncated to the first
+  // flagged lot anywhere in the pipeline; primaryExcursion is kept only
+  // as a display focus for charts (the flagged lot with the largest
+  // |z|), never as a data filter.
+  const flaggedLots = enrichedLots
+    .filter((l) => l.isOOT)
+    .sort((a, b) => b.maxAbsZ - a.maxAbsZ);
+
   return {
     spcMetrics,
     enrichedLots,
     flaggedLotIds,
+    flaggedLots,
     baselineInSpecCount: inSpecLots.length,
-    primaryExcursion: enrichedLots.find((l) => l.isOOT) ?? null,
+    primaryExcursion: flaggedLots[0] ?? null,
   };
 }
 
