@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python-flagship:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: pip install -r python/requirements.txt pytest ruff bandit
+      - name: Lint (ruff, classic rules pinned in python/pyproject.toml)
+        run: >-
+          ruff check --config python/pyproject.toml
+          python/bio_agent_swarm.py python/gate.py python/tests python/eval
+      - name: Bandit (core modules)
+        run: bandit -q python/bio_agent_swarm.py python/gate.py
+      - name: Tests
+        run: python -m pytest python/tests -q
+      - name: Golden eval
+        run: python python/eval/run_eval.py
+
+  ts-typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Typecheck (tsc --noEmit)
+        run: npx tsc --noEmit
