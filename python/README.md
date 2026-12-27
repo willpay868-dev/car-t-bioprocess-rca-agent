@@ -1,105 +1,146 @@
-# CAR-T Bioprocess & Cell Therapy RCA Agent Swarm — Python / SciPy
+# CAR-T Bioprocess RCA Agent Swarm
 
-A Python/SciPy implementation of the four-agent root-cause-analysis swarm for
-autologous CAR-T out-of-trend (OOT) lot deviations. It mirrors the verified
-TypeScript implementation in the public repo
-[github.com/willpay868-dev/car-t-bioprocess-rca-agent](https://github.com/willpay868-dev/car-t-bioprocess-rca-agent)
-(AI Studio Build app, Gemini 4) so the same pipeline exists in the
-Python/SciPy stack: statistical OOT detection, live literature grounding,
-hypothesis/CAPA synthesis, and a deterministic fail-closed citation gate.
+Human-gated 4-agent Root Cause Analysis (RCA) workflow for cGMP autologous CAR-T
+manufacturing, built in Google AI Studio under the
+`CAR-T-Bioprocess-RCA-Agent` project. Models draft and explain, deterministic
+code verifies, and nothing is approved without human MSAT/QA sign-off — the
+report stays unsigned until a person signs it.
 
-**Honest status:** open-source **proof-of-concept** on **sample telemetry**.
-Not validated production software. Every generated report is a draft
-requiring **mandatory QA Human-in-the-Loop (HITL) sign-off** (the sign-off
-block ships unsigned) before any use.
+It combines deterministic bioprocess outlier detection, live peer-reviewed
+literature grounding via NCBI PubMed E-Utilities, and a deterministic citation
+hallucination block (Critic Gate). No cited PMID may come from memory — every
+citation must exist in the fetched NCBI payload, or the gate fails.
 
-## Pipeline
+> ## Status — read this first (honest labels)
+>
+> - **Portfolio-grade proof-of-concept. NOT validated production software,
+>   NOT a QMS, NOT connected to any plant or client system.**
+> - All telemetry in this repo is **synthetic sample data** (the LOT-009
+>   sample dataset). **No client, no revenue, no production use.**
+> - **HITL sign-off is PENDING.** Every report ships UNSIGNED; MSAT and QA
+>   sign-off is required before any use, and no sign-off has been given.
+> - Flagship upgrade completed **Dec 27, 2026**: one consistent
+>   leave-one-out z-score frame in both implementations (see below),
+>   dynamic Stage 3 synthesis (no hardcoded lot narrative), all flagged
+>   lots flow through the pipeline (no first-lot truncation), a named-human
+>   sign-off gate (`python/gate.py`), 22 tests + 11 golden eval cases, and
+>   CI (ruff / bandit / pytest / eval / `tsc --noEmit`).
 
-1. **Computational OOT detection** — NumPy/SciPy z-scores over Day 7
-   telemetry (VCD, viability, lactate; code accepts osmolality and fold
-   expansion too — see dataset limitation below).
-2. **Literature grounding** — live NCBI PubMed E-Utilities (`esearch` +
-   `esummary`), query unchanged from the TypeScript swarm:
-   `(CAR-T OR T cell expansion) AND (lactate OR osmolality) AND (viability OR exhaustion)`.
-   Caller identified via `tool=car-t-rca-swarm`; email from the `NCBI_EMAIL`
-   environment variable (placeholder default). NCBI rate limits respected.
-3. **Hypothesis & CAPA synthesis** — deterministic template synthesis from
-   the OOT findings and retrieved literature, citing only PMIDs present in
-   the fetched payload. Mechanism: lactate accumulation + hyperosmolality →
-   acidic/hyperosmotic stress → impaired T-cell viability/expansion. CAPAs:
-   metabolite-triggered media exchange (lactate trigger 1.8 g/L), cumulative
-   base-dosing cap (~325 mOsm/kg) with CO₂-sparge pH control, continuous
-   low-rate glucose feeding Days 3–7, automation/pH-loop audit.
-   Optional Gemini prose enhancement runs **only** if `GEMINI_API_KEY` is
-   set in the environment (read from env, never stored; model overridable
-   via `GEMINI_MODEL`). The pipeline runs fully without it, and the
-   enhancement cannot change the cited-PMID list.
-4. **Critic Gate** — deterministic, **fail-closed**. Every PMID cited in the
-   report must exist in the fetched PubMed payload; any absent citation (or
-   zero citations) → verdict `FAILED`, missing PMIDs listed, report never
-   presented as verified. The gate verifies citation *existence*, not
-   relevance — relevance is judged by human QA at HITL sign-off.
+## Sample Output
 
-## Z-score method — and why it differs from the TypeScript version
+![LOT-009 deviation report — Stage 3 mechanistic RCA, wet-lab CAPAs, and ALCOA+ HITL sign-off](docs/sample-output.png)
 
-**Leave-one-out baseline:** each lot's z-score is computed against the mean
-and population SD (ddof=0) of the *other* lots — the reference population
-excluding the lot under test. |z| ≥ 2 flags out-of-trend.
+*Verified live run, Dec 8, 2026 — LOT-009, Critic Gate PASS_VERIFIED, 4/4 cited PMIDs, 0 hallucinations. Full report: [docs/car-t-deviation-report-DEV-CART-2026-Q4-LOT-009.pdf](docs/car-t-deviation-report-DEV-CART-2026-Q4-LOT-009.pdf). Run record: [docs/verified-run-2026-12-08.md](docs/verified-run-2026-12-08.md). (This page is a viewport capture starting at Stage 3; the Doc ID header and Critic Gate banner are not in this image. HITL MSAT & QA sign-off still required — unsigned.)*
 
-The TypeScript Build app mixed two frames: chart control limits used
-baseline-excluded statistics while the reported z used full-population
-statistics, giving LOT-009 lactate z = +2.97. This implementation uses **one
-consistent method everywhere**, so LOT-009 lactate z ≈ **+20.8** (baseline
-mean 1.111 g/L, SD 0.110 g/L). The difference is deliberate and documented
-in code, report output, and here.
+## The 4 agents
 
-## Dataset limitation (stated plainly)
+1. **Computational Analysis** — leave-one-out (LOO) z-scores
+   `z = (x − μ_LOO) / σ_LOO`, where μ and σ are the mean and population SD
+   of the *other* lots, across Day 7 VCD, Viability, Lactate, Osmolality,
+   and Fold Expansion. Flags lots with `|z| ≥ 2.0` as Out-of-Trend (OOT).
+   **One consistent method, stated on every run** — this is the frame both
+   implementations have used since the Dec 27, 2026 flagship upgrade
+   (before it, the Build app reported full-population z, +2.97 for
+   LOT-009 lactate, alongside baseline-excluded chart limits; on the LOO
+   frame LOT-009 lactate is +20.81).
+2. **Literature & Grounding** — live NCBI PubMed E-Utilities (`esearch` +
+   `esummary`) for peer-reviewed T-cell metabolic papers.
+3. **Hypothesis & CAPA Synthesizer** — cross-references OOT telemetry against
+   retrieved abstracts, proposes one mechanistic root cause plus wet-lab CAPAs.
+   Output is a `VerifiedRCAReport` JSON object.
+4. **Verification & Critic Gate** — deterministic audit: 100% of cited PMIDs
+   must exist in the fetched payload before HITL QA sign-off. A fake or
+   missing PMID fails the gate by design.
 
-The verified default dataset is 10 lots × 3 parameters (Day 7 VCD /
-viability / lactate) from the verified Dec 8, 2026 run. Per-lot osmolality
-and fold-expansion values were never recorded in the source docs, so they
-are **not invented here**: the code accepts all five parameters, ships the
-verified three-parameter dataset as default, and carries LOT-009's
-documented osmolality (368 mOsm/kg, baseline mean 301.89, 2SD upper limit
-308.78) and fold expansion (14.2x, baseline mean 43.01x) as reference
-values in the report only. LOT-009 is OOT on VCD, viability, and lactate
-under the leave-one-out method.
+**All flagged lots flow through.** Stage 1 → synthesis → report carries
+every flagged lot (the pre-upgrade server truncated this to
+`flagged_lots[0]`). Doc IDs derive from the flagged lots: one lot →
+`DEV-…-<LOT>`, none → `DEV-…-IN-CONTROL`, several → `DEV-…-MULTI-<n>-LOTS`.
 
-## How to run
+## Python / SciPy implementation
 
-Requires Python 3.12 with `numpy`, `scipy`, `requests` (no other deps; PDF
-export is skipped — neither reportlab nor fpdf2 is required or installed).
+[`python/`](python/) contains a Python/SciPy implementation of the same
+four-stage swarm ([`python/bio_agent_swarm.py`](python/bio_agent_swarm.py)):
+NumPy/SciPy leave-one-out z-score OOT detection, live NCBI PubMed
+E-Utilities grounding, deterministic hypothesis/CAPA synthesis computed
+from the actual Stage 1 results (Gemini prose enhancement optional,
+env-gated), the same deterministic fail-closed Critic Gate, and a
+named-human sign-off gate ([`python/gate.py`](python/gate.py)) — a report
+can be signed only by a named MSAT/QA approver, only when the Critic Gate
+passed, and a FAILED report can never be signed off.
 
-```bash
-# Full live pipeline (fetches PubMed live; writes JSON + Markdown to output/)
-python3 bio_agent_swarm.py
+Verified Dec 27, 2026: **22/22 tests pass** (`python/tests/`), **golden
+eval 11/11** (`python/eval/` — including traps: fabricated PMID blocked,
+zero-citation fail-closed, capability narrative checked against a
+different flagged lot, sign-off refused on a gate-failed report, and an
+independent recomputation of every z-score). Sample outputs in
+`python/output/` were regenerated with the fixed code against the
+recorded Dec 8, 2026 PubMed fixture (labeled as fixture runs, not live
+fetches). See [`python/README.md`](python/README.md) for detail.
 
-# Prove the Critic Gate blocks a fabricated citation (verdict must be FAILED)
-python3 bio_agent_swarm.py --simulate-fake-pmid
+## Links
 
-# Offline verification against the recorded Dec 8, 2026 payload
-python3 bio_agent_swarm.py --offline-fixture tests/fixture_pubmed.json
+- AI Studio project: `CAR-T-Bioprocess-RCA-Agent`
+  (Project ID `gen-lang-client-0043674623`)
+- Playground prompt (this repo's draft, saved Dec 8, 2026):
+  https://aistudio.google.com/prompts/1A8nAB8RER50pzbMvO4Ift2si5QdgTM-p
+- Build app preview:
+  https://aistudio.google.com/apps/d841e6fa-e81d-4345-85e3-9779bc6ec08a?showPreview=true
+- Original History prompt:
+  https://aistudio.google.com/prompts/1uBVH63S8d2RJ4YDRDvAN8_HKa0U8aUw6
+- A Lovable browser demo (synthetic cases, labeled SYNTHETIC DATA /
+  BROWSER DEMO / NOT THE HOSTED APP) is staged but **not yet published —
+  the Lovable workspace is out of credits** (checked Dec 27, 2026). The
+  AI Studio preview above is the current live demo surface.
 
-# Tests
-python3 -m unittest discover -s tests -v
-```
+## Verified live run — Dec 8, 2026
 
-Output: ALCOA+-structured deviation report (Doc ID
-`DEV-CART-2026-Q4-LOT-009`) as JSON + Markdown in `output/`, with
-telemetry/z-scores, cited PMIDs with titles/journals, CAPAs, gate verdict,
-and an unsigned HITL MSAT/QA sign-off block. Exit code 0 only on
-`PASS_VERIFIED`.
+See [docs/verified-run-2026-12-08.md](docs/verified-run-2026-12-08.md) for the
+full record.
 
-Optional environment variables: `NCBI_EMAIL` (caller identification for
-NCBI), `GEMINI_API_KEY` + `GEMINI_MODEL` (optional Stage 3 prose
-enhancement). No secrets are stored in this codebase.
+- **Critic Gate: PASS_VERIFIED — 4/4 cited PMIDs, 0 hallucinations.**
+- Query: `(CAR-T OR T cell expansion) AND (lactate OR osmolality) AND
+  (viability OR exhaustion)`
+- Target lot **LOT-009**: lactate 3.40 g/L, osmolality 368 mOsm/kg,
+  VCD 2.1×10⁶/mL, viability 76.4%, fold expansion 14.2x — OOT on all five
+  (osmolality and fold expansion are documented reference values from the
+  run record; the Python dataset carries the three recorded parameters
+  per lot and does not invent the other two).
+- Doc ID: `DEV-CART-2026-Q4-LOT-009`. Engine: gemini-4-hydrogen.
+- HITL MSAT & QA sign-off still required (unsigned).
 
-## Relationship to the public TypeScript repo
+## Files in this repo
 
-The public repo is the AI Studio Build app (TypeScript/Express, Gemini 4
-Hydrogen) with verified live runs on Dec 8, 2026 (Critic Gate
-`PASS_VERIFIED`, 4/4 PMIDs). This Python/SciPy implementation is a local
-rebuild of the same four-stage design with two deliberate changes: the
-single consistent leave-one-out z-score method, and deterministic template
-synthesis as the default Stage 3 (Gemini optional) so the full pipeline —
-including the fail-closed gate — runs and is testable offline.
+- `playground/car-t-rca-playground-prompt.md` — System Instructions, the three
+  function declarations (`compute_bioreactor_zscores`,
+  `search_pubmed_eutils`, `export_alcoa_deviation_pdf`), the
+  `VerifiedRCAReport` JSON schema, and the 10-lot Day 7 default telemetry.
+- `docs/verified-run-2026-12-08.md` — the verified live-run record: PMIDs,
+  LOT-009 telemetry, mechanism, and CAPAs.
+- `python/` — Python/SciPy implementation (`bio_agent_swarm.py`), sign-off
+  gate (`gate.py`), tests (22), golden eval (11 cases), and generated
+  deviation reports (fixture run + fake-PMID simulation).
+- `server.ts`, `src/` — the AI Studio Build app (TypeScript/Express/React),
+  on the same LOO frame since Dec 27, 2026.
+- `.github/workflows/ci.yml` — CI: ruff, bandit, pytest, golden eval,
+  `tsc --noEmit`.
+- `README.md` — this file.
+
+## What is NOT in this repo
+
+- **Any API key.** Never commit API keys. The project-scoped Gemini key lives
+  in AI Studio; using it in Playground requires billing setup, which is not
+  enabled. The live runs here went through the Build preview, not the key —
+  which is also why the project's Gemini API Logs show 0 logs.
+
+## Known notes before a demo
+
+- ~~The chart limits in the Build app use baseline-excluded stats while the
+  reported Max OOT Z (+2.97σ) uses full-population stats.~~ **Fixed
+  Dec 27, 2026:** both the Build app and the Python implementation now use
+  the single leave-one-out frame for every reported z-score (LOT-009
+  lactate +20.81σ in both). Chart ±2SD limits remain the in-spec
+  baseline's limits and are labeled as chart limits, not z-scores.
+- Run results live only in the Build preview's client-side state — navigating
+  away resets it. Export the PDF (or save the run record) before leaving.
+- Gemini intermittently returns 503 overload on Stage 2; retry the run.

@@ -29,6 +29,17 @@ Z-SCORE METHOD (deliberate fix vs. the TypeScript version):
   LOT-009 lactate z = +2.97). This implementation uses ONE method
   everywhere: LOO, so LOT-009 lactate z ~= +20.8 (baseline mean 1.111 g/L,
   SD 0.110 g/L). The difference is intentional and documented.
+  (The TypeScript app was brought onto the same LOO frame in the
+  Dec 27, 2026 flagship upgrade — see README.)
+
+STAGE 3 SYNTHESIS (flagship fix, Dec 27, 2026):
+  The mechanism and CAPA text is computed from the actual Stage 1 results
+  for whichever lots/parameters are flagged. The pre-flagship template
+  hardcoded the LOT-009 narrative (3.40 g/L / 368 mOsm/kg / 14.2x and
+  fixed CAPA thresholds) regardless of input; that hardcoding is removed.
+  LOT-009's documented osmolality / fold-expansion reference values are
+  quoted only when LOT-009 is actually flagged, and always labeled
+  reference-only.
 
 DATASET LIMITATION:
   The verified default dataset carries three parameters per lot (Day 7 VCD,
@@ -231,9 +242,93 @@ def load_fixture(path: Path) -> list:
 # ---------------------------------------------------------------------------
 # Stage 3 — Hypothesis & CAPA synthesis
 # ---------------------------------------------------------------------------
+# Qualitative mechanism clause per parameter. Every NUMBER in the synthesis
+# comes from the Stage 1 ParameterResult values for the lots actually
+# flagged; no lot-specific value is hardcoded here (flagship fix,
+# Dec 27, 2026 — the pre-flagship template hardcoded the LOT-009 narrative
+# and fixed CAPA thresholds regardless of input).
+PARAMETER_MECHANISM = {
+    "lactate": (
+        "Elevated extracellular lactate acidifies the culture milieu and "
+        "suppresses T-cell proliferation and effector function"
+    ),
+    "osmolality": (
+        "Hyperosmolality imposes osmotic stress that impairs T-cell "
+        "survival, function, and expansion"
+    ),
+    "viability": (
+        "The viability loss is consistent with stress-induced cell death "
+        "accumulating during expansion"
+    ),
+    "vcd": (
+        "The depressed viable cell density indicates arrested or lost "
+        "expansion over the culture period"
+    ),
+    "fold_expansion": (
+        "The reduced fold expansion confirms the growth shortfall across "
+        "the full culture period"
+    ),
+}
+
+
+def _worst_result(oot_lots: list, param: str):
+    """The flagged ParameterResult for param with the largest |z|."""
+    best = None
+    for lot in oot_lots:
+        r = lot.parameters.get(param)
+        if r is not None and r.oot and (best is None or abs(r.z) > abs(best.z)):
+            best = r
+    return best
+
+
+def _capa_for_param(param: str, r, cite) -> str:
+    """Parameter-keyed CAPA with limits computed from the baseline stats."""
+    meta = PARAMETERS[param]
+    upper = r.baseline_mean + 2 * r.baseline_sd
+    lower = r.baseline_mean - 2 * r.baseline_sd
+    if param == "lactate":
+        return (
+            "Metabolite-triggered media exchange / perfusion: automated "
+            "50% media exchange on Day 4-5 whenever lactate approaches "
+            f"the computed baseline 2SD upper limit ({upper:.2f} "
+            f"{meta['unit']}), so lactate is held in control before it "
+            "compounds." + cite(0, 1)
+        )
+    if param == "osmolality":
+        return (
+            "Cap cumulative base dosing and transition pH control to CO2 "
+            "sparge modulation; hold osmolality inside the computed "
+            f"baseline 2SD range ({lower:.0f}-{upper:.0f} {meta['unit']})."
+            + cite(2)
+        )
+    if param == "vcd":
+        return (
+            "Small-scale DoE of activation/signaling reagents and "
+            "metabolic supplementation to restore Day 7 VCD above the "
+            f"computed baseline 2SD lower limit ({lower:.2f} "
+            f"{meta['unit']})." + cite(1, 3)
+        )
+    if param == "viability":
+        return (
+            "Audit and standardize closed-system bioreactor automation: "
+            "pH control loops, base-addition deadbands, and gas/"
+            "evaporation management, to restore viability above the "
+            f"computed baseline 2SD lower limit ({lower:.1f} "
+            f"{meta['unit']})." + cite(3)
+        )
+    if param == "fold_expansion":
+        return (
+            "Review seeding density and feed strategy (continuous "
+            "low-rate feeding instead of bolus additions) to restore "
+            "fold expansion above the computed baseline 2SD lower limit "
+            f"({lower:.1f} {meta['unit']})." + cite(1, 3)
+        )
+    return ""
+
+
 def synthesize(oot_lots: list, records: list,
                simulate_fake_pmid: bool = False) -> dict:
-    """Deterministic template synthesis.
+    """Deterministic template synthesis, computed from Stage 1 results.
 
     Cites only PMIDs present in the fetched payload (up to 4, mirroring the
     TypeScript swarm; any remainder is reported as retrieved-not-cited).
@@ -259,37 +354,68 @@ def synthesize(oot_lots: list, records: list,
                 f"(SD {r.baseline_sd:.3f}), z = {r.z:+.2f} — OUT OF TREND."
             )
 
+    if not oot_lots:
+        return {
+            "findings": findings,
+            "mechanism": (
+                "No out-of-trend parameters were detected on the recorded "
+                "telemetry: every lot sits within |z| < 2.0 of its "
+                "leave-one-out baseline on every recorded parameter. The "
+                "process appears in a state of control for this dataset; "
+                "no root-cause mechanism is proposed."
+            ),
+            "capas": [
+                "Continue routine in-process monitoring on the recorded "
+                "parameters; no corrective action is indicated by this "
+                "dataset.",
+                "Keep the leave-one-out OOT screen running per lot so a "
+                "future excursion is caught at the first flagged "
+                "parameter.",
+            ],
+            "cited_pmids": cited,
+            "synthesis_engine": "deterministic-template",
+        }
+
+    lot_ids = [lot.lot for lot in oot_lots]
+    oot_params = []
+    for lot in oot_lots:
+        for param in lot.oot_parameters:
+            if param not in oot_params:
+                oot_params.append(param)
+
+    clauses = []
+    for param in oot_params:
+        r = _worst_result(oot_lots, param)
+        meta = PARAMETERS[param]
+        clauses.append(
+            f"{meta['label']} reached {r.value:g} {meta['unit']} "
+            f"(leave-one-out baseline mean {r.baseline_mean:.3f}, "
+            f"z = {r.z:+.2f}): {PARAMETER_MECHANISM[param]}."
+        )
     mechanism = (
-        "Lactate accumulation plus hyperosmolality creates an acidic, "
-        "hyperosmotic milieu that impairs T-cell survival, function, and "
-        "expansion. The reference mechanism for this excursion pattern: an "
-        "early glycolytic surge drove extracellular lactate to 3.40 g/L, "
-        "automated base addition in response raised media osmolality "
-        "(documented LOT-009 reference: 368 mOsm/kg vs baseline mean "
-        "301.89), and the combined lactic-acidosis / hyperosmotic stress "
-        "depressed Day 7 VCD and fold expansion (documented reference: "
-        f"14.2x vs baseline mean 43.01x).{cite(0, 1)} Uncompensated base "
-        "addition, feed imbalance, or evaporation likely compounded the "
-        f"osmolality excursion.{cite(2)} Process variability across "
+        f"Out-of-trend excursion in {', '.join(lot_ids)}. "
+        + " ".join(clauses)
+        + f"{cite(0, 1)} Likely contributors include uncompensated base "
+        "addition, feed imbalance, or evaporation compounding any "
+        f"osmotic excursion.{cite(2)} Process variability across "
         "expansion workflows can further compromise consistent quality "
         f"and yield.{cite(3)}"
     )
+    if "LOT-009" in lot_ids:
+        ref = LOT009_REFERENCE
+        mechanism += (
+            " Documented LOT-009 reference values (reference only — no "
+            "per-lot baseline series exists, so no z-score is computed "
+            f"for them): osmolality {ref['osmolality']['value']} "
+            f"{ref['osmolality']['unit']} vs baseline mean "
+            f"{ref['osmolality']['baseline_mean']}; fold expansion "
+            f"{ref['fold_expansion']['value']}"
+            f"{ref['fold_expansion']['unit']} vs baseline mean "
+            f"{ref['fold_expansion']['baseline_mean']}x."
+        )
 
-    capas = [
-        "Metabolite-triggered media exchange / perfusion: automated 50% "
-        "media exchange on Day 4-5 whenever lactate exceeds 1.8 g/L, "
-        "keeping lactate below the 1.33 g/L baseline 2SD upper limit and "
-        f"osmolality within ~295-309 mOsm/kg.{cite(0, 1)}",
-        "Cap cumulative base dosing at ~325 mOsm/kg and transition pH "
-        "control to CO2 sparge modulation to prevent hyperosmolarity "
-        f"excursions from base addition.{cite(2)}",
-        "Continuous low-rate glucose feeding on Days 3-7 (split feed "
-        "instead of bolus additions) to limit glycolytic lactate "
-        f"surge.{cite(1, 3)}",
-        "Audit and standardize closed-system bioreactor automation: pH "
-        "control loops, base-addition deadbands, and gas/evaporation "
-        f"management.{cite(3)}",
-    ]
+    capas = [_capa_for_param(param, _worst_result(oot_lots, param), cite)
+             for param in oot_params]
 
     return {
         "findings": findings,
@@ -362,11 +488,27 @@ def critic_gate(cited_pmids: list, records: list) -> dict:
 # ---------------------------------------------------------------------------
 # Report assembly (ALCOA+-structured, unsigned HITL sign-off)
 # ---------------------------------------------------------------------------
+def derive_doc_id(oot_lots: list) -> str:
+    """Document ID derived from the lots actually flagged.
+
+    One flagged lot -> DEV-CART-2026-Q4-<LOT>; none -> ...-IN-CONTROL;
+    several -> DEV-CART-2026-Q4-MULTI-<n>-LOTS. (Pre-flagship, the LOT-009
+    doc ID was emitted unconditionally.)
+    """
+    if not oot_lots:
+        return "DEV-CART-2026-Q4-IN-CONTROL"
+    if len(oot_lots) == 1:
+        return f"DEV-CART-2026-Q4-{oot_lots[0].lot}"
+    return f"DEV-CART-2026-Q4-MULTI-{len(oot_lots)}-LOTS"
+
+
 def build_report(telemetry, lot_results, records, synthesis, gate,
-                 literature_source: str) -> dict:
+                 literature_source: str, doc_id: str | None = None) -> dict:
     oot_lots = [lr for lr in lot_results if lr.oot_parameters]
+    if doc_id is None:
+        doc_id = derive_doc_id(oot_lots)
     return {
-        "doc_id": DOC_ID,
+        "doc_id": doc_id,
         "title": "CAR-T Bioprocess Deviation Report — OOT Investigation (DRAFT)",
         "status": "DRAFT — proof-of-concept output on sample telemetry; "
                   "not validated production software; mandatory QA "
@@ -390,7 +532,10 @@ def build_report(telemetry, lot_results, records, synthesis, gate,
                           "(fixes the TypeScript version's dual-frame "
                           "full-population vs baseline-excluded mix).",
         "telemetry": telemetry,
-        "lot009_reference_values": LOT009_REFERENCE,
+        "lot009_reference_values": (
+            LOT009_REFERENCE
+            if any(lr.lot == "LOT-009" for lr in oot_lots) else None
+        ),
         "dataset_limitation": "Per-lot osmolality and fold-expansion values "
                               "were not recorded in the source docs and are "
                               "not invented here; LOT-009 osmolality / fold "
@@ -419,10 +564,15 @@ def build_report(telemetry, lot_results, records, synthesis, gate,
         "stage3_synthesis": synthesis,
         "stage4_critic_gate": gate,
         "hitl_signoff": {
+            "status": ("awaiting_signoff"
+                       if gate["verdict"] == "PASS_VERIFIED" else "blocked"),
             "msat_reviewer": {"name": None, "signature": None, "date": None},
             "qa_reviewer": {"name": None, "signature": None, "date": None},
             "note": "UNSIGNED. No action may be taken on this draft until "
-                    "MSAT and QA review and sign.",
+                    "MSAT and QA review and sign. Sign-off is applied only "
+                    "through gate.approve_signoff (named approver, named "
+                    "role); a FAILED Critic Gate report can never be "
+                    "signed off.",
         },
     }
 
@@ -457,11 +607,19 @@ def render_markdown(report: dict) -> str:
                 f"{r['baseline_sd']:.3f} | {r['z']:+.2f} | "
                 f"{'**YES**' if r['oot'] else 'no'} |"
             )
+    limitation_line = f"Dataset limitation: {report['dataset_limitation']}"
+    ref = report.get("lot009_reference_values")
+    if ref:
+        limitation_line += (
+            f" LOT-009 reference osmolality {ref['osmolality']['value']} "
+            f"mOsm/kg (baseline mean {ref['osmolality']['baseline_mean']}, "
+            f"2SD upper limit {ref['osmolality']['upper_2sd_limit']}); "
+            f"fold expansion {ref['fold_expansion']['value']}x "
+            f"(baseline mean {ref['fold_expansion']['baseline_mean']}x)."
+        )
     lines += [
         "",
-        f"Dataset limitation: {report['dataset_limitation']} "
-        f"LOT-009 reference osmolality 368 mOsm/kg (baseline mean 301.89, "
-        f"2SD upper limit 308.78); fold expansion 14.2x (baseline mean 43.01x).",
+        limitation_line,
         "",
         "## Stage 2 — Literature grounding (NCBI PubMed E-Utilities)",
         "",
@@ -511,8 +669,11 @@ def render_markdown(report: dict) -> str:
 # ---------------------------------------------------------------------------
 def run_pipeline(simulate_fake_pmid: bool = False,
                  offline_fixture: Path | None = None,
-                 output_dir: Path | None = None) -> dict:
-    telemetry = DEFAULT_TELEMETRY
+                 output_dir: Path | None = None,
+                 telemetry: list | None = None,
+                 doc_id: str | None = None) -> dict:
+    if telemetry is None:
+        telemetry = DEFAULT_TELEMETRY
     lot_results = loo_zscores(telemetry)
     oot_lots = [lr for lr in lot_results if lr.oot_parameters]
 
@@ -529,13 +690,13 @@ def run_pipeline(simulate_fake_pmid: bool = False,
     synthesis = maybe_gemini_enhance(synthesis, records)
     gate = critic_gate(synthesis["cited_pmids"], records)
     report = build_report(telemetry, lot_results, records, synthesis, gate,
-                          literature_source=source)
+                          literature_source=source, doc_id=doc_id)
 
     if output_dir is not None:
         output_dir.mkdir(parents=True, exist_ok=True)
         suffix = "-FAKE-PMID-SIMULATION" if simulate_fake_pmid else ""
-        json_path = output_dir / f"deviation-report-{DOC_ID}{suffix}.json"
-        md_path = output_dir / f"deviation-report-{DOC_ID}{suffix}.md"
+        json_path = output_dir / f"deviation-report-{report['doc_id']}{suffix}.json"
+        md_path = output_dir / f"deviation-report-{report['doc_id']}{suffix}.md"
         json_path.write_text(json.dumps(report, indent=2))
         md_path.write_text(render_markdown(report))
         report["_output_files"] = [str(json_path), str(md_path)]
