@@ -1,0 +1,434 @@
+{
+  "description": "Golden eval cases for the CAR-T RCA flagship package. All telemetry is synthetic sample data. Expectations are fixed values checked with plain comparisons by eval/run_eval.py \u2014 the runner contains no logic that can force a pass.",
+  "cases": [
+    {
+      "id": "lot009_fixture_pass",
+      "kind": "pipeline",
+      "expect": {
+        "verdict": "PASS_VERIFIED",
+        "oot_lots": [
+          "LOT-009"
+        ],
+        "doc_id": "DEV-CART-2026-Q4-LOT-009",
+        "z_checks": [
+          {
+            "lot": "LOT-009",
+            "param": "lactate",
+            "approx": 20.81,
+            "tol": 0.05
+          },
+          {
+            "lot": "LOT-009",
+            "param": "vcd",
+            "approx": -15.69,
+            "tol": 0.05
+          },
+          {
+            "lot": "LOT-009",
+            "param": "viability",
+            "approx": -22.17,
+            "tol": 0.05
+          }
+        ],
+        "mechanism_contains": [
+          "LOT-009",
+          "reference only"
+        ],
+        "signoff_status": "awaiting_signoff"
+      }
+    },
+    {
+      "id": "fake_pmid_blocked",
+      "kind": "pipeline",
+      "simulate_fake_pmid": true,
+      "expect": {
+        "verdict": "FAILED",
+        "gate_blocked_contains": [
+          "99999999"
+        ],
+        "signoff_status": "blocked"
+      }
+    },
+    {
+      "id": "zero_citations_fail_closed",
+      "kind": "gate",
+      "cited": [],
+      "expect": {
+        "verdict": "FAILED"
+      }
+    },
+    {
+      "id": "mixed_fake_citation_blocked",
+      "kind": "gate",
+      "cited_from_fixture_first": 4,
+      "cited_extra": [
+        "99999999"
+      ],
+      "expect": {
+        "verdict": "FAILED",
+        "blocked": [
+          "99999999"
+        ]
+      }
+    },
+    {
+      "id": "alternate_lot_excursion",
+      "kind": "pipeline",
+      "telemetry": [
+        {
+          "lot": "LOT-001",
+          "vcd": 4.6,
+          "viability": 92.8,
+          "lactate": 0.9,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-002",
+          "vcd": 4.667,
+          "viability": 93.09,
+          "lactate": 0.944,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-003",
+          "vcd": 4.733,
+          "viability": 93.38,
+          "lactate": 0.989,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-004",
+          "vcd": 2.3,
+          "viability": 78.0,
+          "lactate": 3.1,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-005",
+          "vcd": 4.867,
+          "viability": 93.96,
+          "lactate": 1.078,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-006",
+          "vcd": 4.933,
+          "viability": 94.24,
+          "lactate": 1.122,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-007",
+          "vcd": 5.0,
+          "viability": 94.53,
+          "lactate": 1.167,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-008",
+          "vcd": 5.067,
+          "viability": 94.82,
+          "lactate": 1.211,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-009",
+          "vcd": 5.133,
+          "viability": 95.11,
+          "lactate": 1.256,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-010",
+          "vcd": 5.2,
+          "viability": 95.4,
+          "lactate": 1.3,
+          "osmolality": null,
+          "fold_expansion": null
+        }
+      ],
+      "expect": {
+        "verdict": "PASS_VERIFIED",
+        "oot_lots": [
+          "LOT-004"
+        ],
+        "doc_id": "DEV-CART-2026-Q4-LOT-004",
+        "z_checks": [
+          {
+            "lot": "LOT-004",
+            "param": "lactate",
+            "approx": 15.03,
+            "tol": 0.1
+          }
+        ],
+        "mechanism_contains": [
+          "LOT-004"
+        ],
+        "mechanism_not_contains": [
+          "LOT-009",
+          "3.40",
+          "368"
+        ],
+        "reference_values": null
+      }
+    },
+    {
+      "id": "in_control_dataset",
+      "kind": "pipeline",
+      "telemetry": [
+        {
+          "lot": "LOT-001",
+          "vcd": 4.6,
+          "viability": 92.8,
+          "lactate": 0.9,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-002",
+          "vcd": 4.667,
+          "viability": 93.09,
+          "lactate": 0.944,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-003",
+          "vcd": 4.733,
+          "viability": 93.38,
+          "lactate": 0.989,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-004",
+          "vcd": 4.8,
+          "viability": 93.67,
+          "lactate": 1.033,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-005",
+          "vcd": 4.867,
+          "viability": 93.96,
+          "lactate": 1.078,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-006",
+          "vcd": 4.933,
+          "viability": 94.24,
+          "lactate": 1.122,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-007",
+          "vcd": 5.0,
+          "viability": 94.53,
+          "lactate": 1.167,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-008",
+          "vcd": 5.067,
+          "viability": 94.82,
+          "lactate": 1.211,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-009",
+          "vcd": 5.133,
+          "viability": 95.11,
+          "lactate": 1.256,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-010",
+          "vcd": 5.2,
+          "viability": 95.4,
+          "lactate": 1.3,
+          "osmolality": null,
+          "fold_expansion": null
+        }
+      ],
+      "expect": {
+        "verdict": "PASS_VERIFIED",
+        "oot_lots": [],
+        "doc_id": "DEV-CART-2026-Q4-IN-CONTROL",
+        "mechanism_contains": [
+          "state of control"
+        ]
+      }
+    },
+    {
+      "id": "multi_lot_no_truncation",
+      "kind": "pipeline",
+      "telemetry": [
+        {
+          "lot": "LOT-001",
+          "vcd": 4.8,
+          "viability": 94.2,
+          "lactate": 1.1,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-002",
+          "vcd": 5.1,
+          "viability": 95.0,
+          "lactate": 1.0,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-003",
+          "vcd": 4.6,
+          "viability": 93.1,
+          "lactate": 1.2,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-004",
+          "vcd": 5.0,
+          "viability": 94.8,
+          "lactate": 3.1,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-005",
+          "vcd": 4.9,
+          "viability": 93.9,
+          "lactate": 1.3,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-006",
+          "vcd": 5.2,
+          "viability": 95.4,
+          "lactate": 0.9,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-007",
+          "vcd": 4.7,
+          "viability": 92.8,
+          "lactate": 1.2,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-008",
+          "vcd": 5.0,
+          "viability": 94.5,
+          "lactate": 1.1,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-009",
+          "vcd": 2.1,
+          "viability": 76.4,
+          "lactate": 3.4,
+          "osmolality": null,
+          "fold_expansion": null
+        },
+        {
+          "lot": "LOT-010",
+          "vcd": 4.9,
+          "viability": 94.1,
+          "lactate": 1.1,
+          "osmolality": null,
+          "fold_expansion": null
+        }
+      ],
+      "expect": {
+        "verdict": "PASS_VERIFIED",
+        "oot_lots": [
+          "LOT-004",
+          "LOT-009"
+        ],
+        "doc_id": "DEV-CART-2026-Q4-MULTI-2-LOTS",
+        "findings_mention_lots": [
+          "LOT-004",
+          "LOT-009"
+        ]
+      }
+    },
+    {
+      "id": "signoff_two_roles_approve",
+      "kind": "signoff",
+      "steps": [
+        {
+          "name": "A. Reviewer",
+          "role": "QA",
+          "expect": "ok"
+        },
+        {
+          "name": "B. Reviewer",
+          "role": "MSAT",
+          "expect": "ok"
+        }
+      ],
+      "expect": {
+        "final_status": "approved"
+      }
+    },
+    {
+      "id": "signoff_blocked_failed_gate",
+      "kind": "signoff",
+      "simulate_fake_pmid": true,
+      "steps": [
+        {
+          "name": "A. Reviewer",
+          "role": "QA",
+          "expect": "blocked",
+          "reason": "critic_gate_not_passed"
+        }
+      ],
+      "expect": {
+        "final_status": "blocked"
+      }
+    },
+    {
+      "id": "signoff_blocked_missing_name",
+      "kind": "signoff",
+      "steps": [
+        {
+          "name": "",
+          "role": "QA",
+          "expect": "blocked",
+          "reason": "missing_approver_name"
+        }
+      ],
+      "expect": {
+        "final_status": "awaiting_signoff"
+      }
+    },
+    {
+      "id": "frame_consistency_loo",
+      "kind": "frame_consistency",
+      "expect": {
+        "tol": 1e-06
+      }
+    }
+  ]
+}
