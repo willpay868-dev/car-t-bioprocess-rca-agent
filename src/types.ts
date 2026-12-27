@@ -32,7 +32,10 @@ export interface ClientSpcResult {
   spcMetrics: Record<MetricKey, SpcMetricSummary>;
   enrichedLots: EnrichedLot[];
   flaggedLotIds: Set<string>;
+  /** All flagged lots, worst (largest max |z|) first. Never truncated. */
+  flaggedLots: EnrichedLot[];
   baselineInSpecCount: number;
+  /** Display focus only: flaggedLots[0]. Never a data filter. */
   primaryExcursion: EnrichedLot | null;
 }
 
@@ -47,6 +50,7 @@ export interface PubMedArticle {
 export interface OotParameter {
   parameter: string;
   metric_key: MetricKey;
+  lot_id: string;
   measured_value: number;
   pop_mean: number;
   baseline_mean: number;
@@ -77,6 +81,13 @@ export interface RcaApiResponse {
   stage2_articles: PubMedArticle[];
   stage3_4_report: {
     deviating_lot_id: string;
+    /** Deterministic Stage 1 list of ALL flagged lots (not model output). */
+    deviating_lot_ids: string[];
+    flagged_lots: Array<{
+      lot_id: string;
+      max_abs_z: number;
+      oot_parameters: OotParameter[];
+    }>;
     oot_parameters: OotParameter[];
     mechanistic_root_cause: string;
     cited_pmids: string[];

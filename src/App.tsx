@@ -6,7 +6,7 @@ import { SwarmPipeline } from "./components/SwarmPipeline";
 import { TelemetryMatrix } from "./components/TelemetryMatrix";
 import type { BioreactorLot, RcaApiResponse, StageRunState } from "./types";
 import {
-  computeClientDualFrameSpc,
+  computeClientLooSpc,
   DEFAULT_LOTS,
   DEFAULT_PUBMED_QUERY,
   parseTelemetryCsv,
@@ -40,7 +40,7 @@ export default function App() {
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const spc = useMemo(() => computeClientDualFrameSpc(lots, 2.0), [lots]);
+  const spc = useMemo(() => computeClientLooSpc(lots, 2.0), [lots]);
 
   const clearRunResults = () => {
     setRcaResult(null);
@@ -63,7 +63,7 @@ export default function App() {
     reader.onload = (ev) => {
       try {
         const parsed = parseTelemetryCsv(String(ev.target?.result ?? ""));
-        const nextSpc = computeClientDualFrameSpc(parsed, 2.0);
+        const nextSpc = computeClientLooSpc(parsed, 2.0);
         setLots(parsed);
         setSelectedLotId(
           nextSpc.primaryExcursion?.lot_id ?? parsed[0]?.lot_id ?? "LOT-001"
@@ -256,7 +256,7 @@ export default function App() {
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
             <div className="max-w-3xl">
               <div className="text-xs font-mono text-slate-400 mb-2">
-                Campaign CART-2026-Q4 · Autologous CAR-T Day 7 Expansion · Dual-Frame SPC &amp; NCBI PubMed Grounding
+                Campaign CART-2026-Q4 · Autologous CAR-T Day 7 Expansion · Leave-One-Out SPC &amp; NCBI PubMed Grounding
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-100 tracking-tight text-balance">
                 CAR-T Bioprocess &amp; Cell Therapy RCA Agent Swarm
@@ -463,7 +463,7 @@ export default function App() {
           onSelectLot={setSelectedLotId}
         />
 
-        {/* Multivariate Z-Score Matrix + Dual-Frame SPC Table + Diagnostic Inspector */}
+        {/* Multivariate Z-Score Matrix + Leave-One-Out SPC Table + Diagnostic Inspector */}
         <TelemetryMatrix
           spc={spc}
           selectedLotId={selectedLotId}
