@@ -1,7 +1,7 @@
 # CAR-T Bioprocess Deviation Report — OOT Investigation (DRAFT)
 
 - **Doc ID:** DEV-CART-2026-Q4-LOT-009
-- **Generated (UTC):** 2026-12-11T09:31:44.054709+00:00
+- **Generated (UTC):** 2026-12-27T14:39:57.455286+00:00
 - **Status:** DRAFT — proof-of-concept output on sample telemetry; not validated production software; mandatory QA Human-in-the-Loop sign-off required (unsigned).
 - **Critic Gate:** **PASS_VERIFIED** (4/4 cited PMIDs verified)
 
@@ -46,15 +46,15 @@ Dataset limitation: Per-lot osmolality and fold-expansion values were not record
 
 ## Stage 2 — Literature grounding (NCBI PubMed E-Utilities)
 
-Source: Live NCBI PubMed E-Utilities (esearch + esummary)
+Source: RECORDED FIXTURE (tests/fixture_pubmed.json) — offline verification only, not a live NCBI fetch
 
 Query: `(CAR-T OR T cell expansion) AND (lactate OR osmolality) AND (viability OR exhaustion)`
 
-- PMID 43118945 — Metabolism as a Design Principle for Next-Generation CAR-Immune Cell Therapies in the Tumor Microenvironment. (European journal of haematology, 2026 Dec 1) — **cited**
-- PMID 42934437 — Effectiveness of NKG2D CAR-NK92 cells in targeting solid tumors: novel dynamic cytotoxicity analysis via real-time cell analysis. (Cancer immunology, immunotherapy : CII, 2026 Jul 28) — **cited**
-- PMID 42849080 — Automating chimeric antigen receptor T-cell manufacturing across distinct platforms delivers similar cell quality, phenotype and function. (Cytotherapy, 2026 Dec) — **cited**
-- PMID 42844241 — Programmable CAR-engaging particles rewire human CAR T-cell signaling for sustainable ex vivo expansion. (Nature communications, 2026 Sep 7) — **cited**
-- PMID 42840603 — The acidic tumor microenvironment in hepatocellular carcinoma: a barrier to adoptive cellular immunotherapy. (Frontiers in immunology, 2026) — retrieved, not cited
+- PMID 43118945 — Metabolism as a Design Principle for Next-Generation CAR-Immune Cell Therapies in the Tumor Microenvironment (Eur J Haematol, 2026 Dec 1) — **cited**
+- PMID 42849080 — Automating chimeric antigen receptor T-cell manufacturing across distinct platforms delivers similar cell quality, phenotype and function (Cytotherapy, 2026 Dec) — **cited**
+- PMID 42844241 — Programmable CAR-engaging particles rewire human CAR T-cell signaling for sustainable ex vivo expansion (Nat Commun, 2026 Sep 7) — **cited**
+- PMID 42840603 — The acidic tumor microenvironment in hepatocellular carcinoma: a barrier to adoptive cellular immunotherapy (Front Immunol, 2026) — **cited**
+- PMID 42934437 — Effectiveness of NKG2D CAR-NK92 cells in targeting solid tumors: novel dynamic cytotoxicity analysis via real-time cell analysis (Cancer Immunol Immunother, 2026 Jul 28) — retrieved, not cited
 
 ## Stage 3 — Hypothesis & CAPA synthesis
 
@@ -68,19 +68,18 @@ Synthesis engine: deterministic-template
 
 ### Mechanism
 
-Lactate accumulation plus hyperosmolality creates an acidic, hyperosmotic milieu that impairs T-cell survival, function, and expansion. The reference mechanism for this excursion pattern: an early glycolytic surge drove extracellular lactate to 3.40 g/L, automated base addition in response raised media osmolality (documented LOT-009 reference: 368 mOsm/kg vs baseline mean 301.89), and the combined lactic-acidosis / hyperosmotic stress depressed Day 7 VCD and fold expansion (documented reference: 14.2x vs baseline mean 43.01x). (PMID 43118945, 42934437) Uncompensated base addition, feed imbalance, or evaporation likely compounded the osmolality excursion. (PMID 42849080) Process variability across expansion workflows can further compromise consistent quality and yield. (PMID 42844241)
+Out-of-trend excursion in LOT-009. Day 7 VCD reached 2.1 x10^6 cells/mL (leave-one-out baseline mean 4.911, z = -15.69): The depressed viable cell density indicates arrested or lost expansion over the culture period. Viability reached 76.4 % (leave-one-out baseline mean 94.200, z = -22.17): The viability loss is consistent with stress-induced cell death accumulating during expansion. Lactate reached 3.4 g/L (leave-one-out baseline mean 1.111, z = +20.81): Elevated extracellular lactate acidifies the culture milieu and suppresses T-cell proliferation and effector function. (PMID 43118945, 42849080) Likely contributors include uncompensated base addition, feed imbalance, or evaporation compounding any osmotic excursion. (PMID 42844241) Process variability across expansion workflows can further compromise consistent quality and yield. (PMID 42840603) Documented LOT-009 reference values (reference only — no per-lot baseline series exists, so no z-score is computed for them): osmolality 368 mOsm/kg vs baseline mean 301.89; fold expansion 14.2x vs baseline mean 43.01x.
 
 ### CAPAs
 
-1. Metabolite-triggered media exchange / perfusion: automated 50% media exchange on Day 4-5 whenever lactate exceeds 1.8 g/L, keeping lactate below the 1.33 g/L baseline 2SD upper limit and osmolality within ~295-309 mOsm/kg. (PMID 43118945, 42934437)
-2. Cap cumulative base dosing at ~325 mOsm/kg and transition pH control to CO2 sparge modulation to prevent hyperosmolarity excursions from base addition. (PMID 42849080)
-3. Continuous low-rate glucose feeding on Days 3-7 (split feed instead of bolus additions) to limit glycolytic lactate surge. (PMID 42934437, 42844241)
-4. Audit and standardize closed-system bioreactor automation: pH control loops, base-addition deadbands, and gas/evaporation management. (PMID 42844241)
+1. Small-scale DoE of activation/signaling reagents and metabolic supplementation to restore Day 7 VCD above the computed baseline 2SD lower limit (4.55 x10^6 cells/mL). (PMID 42849080, 42840603)
+2. Audit and standardize closed-system bioreactor automation: pH control loops, base-addition deadbands, and gas/evaporation management, to restore viability above the computed baseline 2SD lower limit (92.6 %). (PMID 42840603)
+3. Metabolite-triggered media exchange / perfusion: automated 50% media exchange on Day 4-5 whenever lactate approaches the computed baseline 2SD upper limit (1.33 g/L), so lactate is held in control before it compounds. (PMID 43118945, 42849080)
 
 ## Stage 4 — Critic Gate
 
 - Verdict: **PASS_VERIFIED**
-- Cited PMIDs: 43118945, 42934437, 42849080, 42844241
+- Cited PMIDs: 43118945, 42849080, 42844241, 42840603
 - Ungrounded PMIDs blocked: none
 - Rule: Every cited PMID must exist in the fetched PubMed payload; zero citations or any absent PMID => FAILED (fail-closed). The gate checks citation existence, not relevance; relevance is judged by human QA at HITL sign-off.
 
@@ -100,4 +99,4 @@ Lactate accumulation plus hyperosmolality creates an acidic, hyperosmotic milieu
 | MSAT reviewer |  |  |  |
 | QA reviewer |  |  |  |
 
-UNSIGNED. No action may be taken on this draft until MSAT and QA review and sign.
+UNSIGNED. No action may be taken on this draft until MSAT and QA review and sign. Sign-off is applied only through gate.approve_signoff (named approver, named role); a FAILED Critic Gate report can never be signed off.
