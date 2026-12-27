@@ -105,8 +105,10 @@ export function RcaReportSection({
       {/* Print-Only OOT Statistical Table */}
       <div className="hidden print-only border border-slate-300 rounded p-4 print-surface">
         <h3 className="text-sm font-bold text-slate-900 mb-2">
-          Stage 1 Statistical Summary (Primary Excursion:{" "}
-          {spc.primaryExcursion?.lot_id ?? "None"})
+          Stage 1 Statistical Summary (Flagged lots:{" "}
+          {spc.flaggedLots.length > 0
+            ? spc.flaggedLots.map((l) => l.lot_id).join(", ")
+            : "None"})
         </h3>
         <table className="w-full text-left border-collapse text-xs font-mono">
           <thead>
@@ -115,7 +117,7 @@ export function RcaReportSection({
               <th className="py-1 pr-3">Measured</th>
               <th className="py-1 pr-3">Baseline Mean</th>
               <th className="py-1 pr-3">Limits (±2 SD)</th>
-              <th className="py-1">Pop Z-Score</th>
+              <th className="py-1">LOO Z-Score</th>
             </tr>
           </thead>
           <tbody>
@@ -214,7 +216,7 @@ export function RcaReportSection({
                   Stage 3 · Mechanistic Root Cause &amp; Wet-Lab CAPA
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Synthesized from dual-frame SPC telemetry and verified PubMed citations.
+                  Synthesized from leave-one-out SPC telemetry and verified PubMed citations.
                 </p>
               </div>
               <span className="text-xs font-mono text-slate-400">
